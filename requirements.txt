@@ -5,3 +5,4 @@ xgboost
 torch
 matplotlib
 seaborn
+pytest
