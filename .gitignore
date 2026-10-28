@@ -1,0 +1,10 @@
+# Python environments and cache
+__pycache__/
+*.py[cod]
+venv/
+env/
+
+# Raw data files
+*.csv
+*.dat
+data/
