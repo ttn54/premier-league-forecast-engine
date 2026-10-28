@@ -53,13 +53,14 @@ def compute_elo(
 ) -> pd.DataFrame:
     """Pre-match Elo ratings for every match.
 
-    `matches` needs the columns Date (datetime), HomeTeam, AwayTeam, FTHG and
-    FTAG, with a unique index. The result has the same index and row order as
+    `matches` needs the columns Date (anything pandas can parse as a date),
+    HomeTeam, AwayTeam, FTHG and FTAG, with a unique index. The result has the same index and row order as
     `matches` and the columns elo_home, elo_away, elo_diff (home - away) and
     elo_exp_home (the home side's expected score, including home advantage).
     """
-    order = matches["Date"].sort_values(kind="stable").index
-    ordered = matches.loc[order]
+    dates = pd.to_datetime(matches["Date"])
+    order = dates.sort_values(kind="stable").index
+    ordered = matches.loc[order].assign(Date=dates.loc[order])
 
     ratings: dict[str, float] = {}
     active: set[str] = set()
