@@ -5,6 +5,5 @@ venv/
 env/
 
 # Raw data files
-*.csv
 *.dat
 data/
