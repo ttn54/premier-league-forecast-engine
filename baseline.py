@@ -1,5 +1,6 @@
 import pandas as pd
-from sklearn.metrics import accuracy_score, f1_score
+from sklearn.metrics import accuracy_score, f1_score, confusion_matrix
+from features import drop_cold_start
 
 # Load data
 df = pd.read_csv("features.csv")
@@ -8,6 +9,9 @@ df["Date"] = pd.to_datetime(df["Date"])
 #temp date split
 # Replace dates later with Arsh's final split
 test = df[df["Date"] >= "2024-08-01"]
+
+#drop cold start rows(less than 5 games)
+df= drop_cold_start(df, min=5)
 
 #Actual results
 y_test = test["FTR"]
@@ -24,6 +28,15 @@ f1 = f1_score(
     zero_division=0
 )
 
+matrix = confusion_matrix(
+    y_test,
+    predictions,
+    labels=["H","D","A"]
+)
+
 print("Always Home Win Baseline")
 print(f"Accuracy: {accuracy:.4f}")
 print(f"Macro F1: {f1:.4f}")
+
+print("\nConfusion Matrix")
+print(matrix)
