@@ -11,7 +11,7 @@ df["Date"] = pd.to_datetime(df["Date"])
 test = df[df["Date"] >= "2024-08-01"]
 
 #drop cold start rows(less than 5 games)
-df= drop_cold_start(df, min=5)
+df= drop_cold_start(df, min_prior=5)
 
 #Actual results
 y_test = test["FTR"]
