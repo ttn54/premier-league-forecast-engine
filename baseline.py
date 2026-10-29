@@ -2,41 +2,48 @@ import pandas as pd
 from sklearn.metrics import accuracy_score, f1_score, confusion_matrix
 from features import drop_cold_start
 
-# Load data
-df = pd.read_csv("features.csv")
-df["Date"] = pd.to_datetime(df["Date"])
+def always_home_baseline(y):
+        return ["H"] * len(y)
 
-#temp date split
-# Replace dates later with Arsh's final split
-test = df[df["Date"] >= "2024-08-01"]
+def main():
+    # Load data
+    df = pd.read_csv("features.csv")
+    df["Date"] = pd.to_datetime(df["Date"])
 
-#drop cold start rows(less than 5 games)
-df= drop_cold_start(df, min_prior=5)
+    #temp date split
+    # Replace dates later with Arsh's final split
+    test = df[df["Date"] >= "2024-08-01"]
 
-#Actual results
-y_test = test["FTR"]
+    #drop cold start rows(less than 5 games)
+    df= drop_cold_start(df, min_prior=5)
 
-# Baseline: always predict home win
-predictions = ["H"] * len(y_test)
+    #Actual results
+    y_test = test["FTR"]
 
-# Evaluate
-accuracy = accuracy_score(y_test, predictions)
-f1 = f1_score(
-    y_test,
-    predictions,
-    average="macro",
-    zero_division=0
-)
+    # Baseline: always predict home win
+    predictions = always_home_baseline(y_test)
 
-matrix = confusion_matrix(
-    y_test,
-    predictions,
-    labels=["H","D","A"]
-)
+    # Evaluate
+    accuracy = accuracy_score(y_test, predictions)
+    f1 = f1_score(
+        y_test,
+        predictions,
+        average="macro",
+        zero_division=0
+    )
 
-print("Always Home Win Baseline")
-print(f"Accuracy: {accuracy:.4f}")
-print(f"Macro F1: {f1:.4f}")
+    matrix = confusion_matrix(
+        y_test,
+        predictions,
+        labels=["H","D","A"]
+    )
 
-print("\nConfusion Matrix")
-print(matrix)
+    print("Always Home Win Baseline")
+    print(f"Accuracy: {accuracy:.4f}")
+    print(f"Macro F1: {f1:.4f}")
+
+    print("\nConfusion Matrix")
+    print(matrix)
+
+if __name__ == "__main__":
+    main()
