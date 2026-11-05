@@ -1,0 +1,65 @@
+import pandas as pd
+
+from sklearn.linear_model import LogisticRegression
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import make_pipeline
+
+from sklearn.metrics import accuracy_score, f1_score, confusion_matrix, log_loss
+
+from features import drop_cold_start, train_val_test_split
+
+# Load data
+df = pd.read_csv("features.csv")
+df["Date"] = pd.to_datetime(df["Date"])
+
+df= drop_cold_start(df, min_prior=5)
+ 
+train, val, test = train_val_test_split(
+    df,
+    "2019-08-01",
+    "2020-08-01"
+)
+
+feature_columns = [ 
+    column for column in df.columns
+    if column.startswith("home_", "away_", "elo_")
+]
+
+x = df[feature_columns]
+y = ["FTR"]
+
+x_train = train[feature_columns]
+y_train = train["FTR"]
+
+x_val = val[feature_columns]
+y_val = val["FTR"]
+
+x_test = test[feature_columns]
+y_test = test["FTR"]
+
+model = LogisticRegression()
+
+model.fit(x_train, y_train)
+predictions = model.predict(x_test)
+probabilities = model.predict_proba(x_test)
+# Evaluate
+accuracy = accuracy_score(y_test, predictions)
+f1 = f1_score(
+    y_test,
+    predictions,
+    average="macro",
+    zero_division=0
+)
+
+matrix = confusion_matrix(
+    y_test,
+    predictions,
+    labels=["H","D","A"]
+)
+
+print("Always Home Win Baseline")
+print(f"Accuracy: {accuracy:.4f}")
+print(f"Macro F1: {f1:.4f}")
+
+print("\nConfusion Matrix")
+print(matrix)
