@@ -101,15 +101,36 @@ def drop_cold_start(features, min_prior=5):
     keep = (features["home_n_prior"] >= min_prior) & (features["away_n_prior"] >= min_prior)
     return features[keep].reset_index(drop=True)
 
+def train_val_test_split(features, val_start, test_start):
+    # split by date, so that the validation and test sets are later than the training set
+    df = features.copy()
+    df["Date"] = pd.to_datetime(df["Date"])
+
+    # sort by date
+    df =df.sort_values("Date").reset_index(drop=True)
+
+    train = df[df["Date"] < val_start].reset_index(drop=True)
+    val = df[(df["Date"] >= val_start) & (df["Date"] < test_start)].reset_index(drop=True)
+    test = df[df["Date"] >= test_start].reset_index(drop=True)
+    
+    return train, val, test
+
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", default="merged_premier_league_data.csv")
     parser.add_argument("--output", default="features.csv")
+    parser.add_argument("--val_start", default="2019-08-01")
+    parser.add_argument("--test_start", default="2020-08-01")
     args = parser.parse_args()
 
     raw = pd.read_csv(args.input, usecols=REQUIRED_COLUMNS)
     features = build_features(raw)
+
+    # split into train/val/test sets
+    features = drop_cold_start(features, min_prior=5)
+    train, val, test = train_val_test_split(features, args.val_start, args.test_start)
+
     features.to_csv(args.output, index=False, float_format="%.4f")
     print(f"wrote {len(features)} rows, {features.shape[1]} columns to {args.output}")
 
