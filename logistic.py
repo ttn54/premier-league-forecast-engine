@@ -37,7 +37,10 @@ y_val = val["FTR"]
 x_test = test[feature_columns]
 y_test = test["FTR"]
 
-model = LogisticRegression()
+model = make_pipeline(
+    StandardScaler(),
+    LogisticRegression(max_iter=1000)
+)
 
 model.fit(x_train, y_train)
 predictions = model.predict(x_test)
@@ -57,7 +60,7 @@ matrix = confusion_matrix(
     labels=["H","D","A"]
 )
 
-print("Always Home Win Baseline")
+print("Logistic Regression")
 print(f"Accuracy: {accuracy:.4f}")
 print(f"Macro F1: {f1:.4f}")
 
