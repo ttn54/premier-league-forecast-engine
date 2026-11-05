@@ -85,6 +85,19 @@ print(val_matrix)
 #final test predictions
 predictions = model.predict(x_test)
 probabilities = model.predict_proba(x_test)
+
+# Change probabilities class order(H,D,A) to remain consistent with rest of code
+class_order = list(model.classes_)
+
+probabilities_hda = probabilities[
+    :,
+    [
+        class_order.index("H"),
+        class_order.index("D"),
+        class_order.index("A")
+    ]
+]
+
 # Evaluate
 accuracy = accuracy_score(y_test, predictions)
 f1 = f1_score(
