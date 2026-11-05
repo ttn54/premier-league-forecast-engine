@@ -1,6 +1,6 @@
 import pandas as pd
 from sklearn.metrics import accuracy_score, f1_score, confusion_matrix
-from features import drop_cold_start
+from features import drop_cold_start, TEST_START
 
 def always_home_baseline(y):
         return ["H"] * len(y)
@@ -10,9 +10,7 @@ def main():
     df = pd.read_csv("features.csv")
     df["Date"] = pd.to_datetime(df["Date"])
 
-    #temp date split
-    # Replace dates later with Arsh's final split
-    test = df[df["Date"] >= "2024-08-01"]
+    test = df[df["Date"] >= TEST_START]
 
     #drop cold start rows(less than 5 games)
     df= drop_cold_start(df, min_prior=5)

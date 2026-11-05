@@ -19,6 +19,9 @@ import pandas as pd
 
 from elo import compute_elo
 
+VAL_START = "2019-08-01"
+TEST_START = "2020-08-01"
+
 REQUIRED_COLUMNS = ["Date", "HomeTeam", "AwayTeam", "FTHG", "FTAG", "FTR", "HS", "AS", "HST", "AST"]
 ID_COLUMNS = ["Date", "HomeTeam", "AwayTeam", "FTHG", "FTAG", "FTR"]
 
@@ -120,8 +123,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", default="merged_premier_league_data.csv")
     parser.add_argument("--output", default="features.csv")
-    parser.add_argument("--val_start", default="2019-08-01")
-    parser.add_argument("--test_start", default="2020-08-01")
+    parser.add_argument("--val_start", default=VAL_START)
+    parser.add_argument("--test_start", default=TEST_START)
     args = parser.parse_args()
 
     raw = pd.read_csv(args.input, usecols=REQUIRED_COLUMNS)

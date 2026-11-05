@@ -6,7 +6,12 @@ from sklearn.pipeline import make_pipeline
 
 from sklearn.metrics import accuracy_score, f1_score, confusion_matrix, log_loss
 
-from features import drop_cold_start, train_val_test_split
+from features import (
+    drop_cold_start,
+    train_val_test_split,
+    VAL_START,
+    TEST_START,
+)
 
 # Load data
 df = pd.read_csv("features.csv")
@@ -16,8 +21,8 @@ df= drop_cold_start(df, min_prior=5)
  
 train, val, test = train_val_test_split(
     df,
-    "2019-08-01",
-    "2020-08-01"
+    VAL_START,
+    TEST_START
 )
 
 feature_columns = [ 
