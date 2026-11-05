@@ -40,10 +40,48 @@ y_val = val["FTR"]
 x_test = test[feature_columns]
 y_test = test["FTR"]
 
+# # -----------------------------------
+# # TEMPORARY: choose best C using validation set
+# # -----------------------------------
+
+# c_values = [0.01, 0.1, 1.0, 10.0, 100.0]
+
+# for c in c_values:
+#     temp_model = make_pipeline(
+#         StandardScaler(),
+#         LogisticRegression(C=c, max_iter=1000)
+#     )
+
+#     temp_model.fit(x_train, y_train)
+
+#     val_predictions = temp_model.predict(x_val)
+#     val_probabilities = temp_model.predict_proba(x_val)
+
+#     val_accuracy = accuracy_score(y_val, val_predictions)
+
+#     val_f1 = f1_score(
+#         y_val,
+#         val_predictions,
+#         average="macro",
+#         zero_division=0
+#     )
+
+#     val_loss = log_loss(
+#         y_val,
+#         val_probabilities,
+#         labels=temp_model.classes_
+#     )
+
+#     print(f"C = {c}")
+#     print(f"Accuracy: {val_accuracy:.4f}")
+#     print(f"Macro F1: {val_f1:.4f}")
+#     print(f"Log Loss: {val_loss:.4f}")
+#     print()
 
 model = make_pipeline(
     StandardScaler(),
-    LogisticRegression(max_iter=1000)
+    LogisticRegression(C = 10.0, max_iter=1000)
+    # C gotten from validation test: best Macro F1 and lowest validation log loss
 )
 #train Logistic Regression on Train split
 model.fit(x_train, y_train)
@@ -109,8 +147,8 @@ f1 = f1_score(
 
 loss = log_loss(
     y_test,
-    probabilities,
-    labels=model.classes_
+    probabilities_hda,
+    labels=["H", "D", "A"]
 )
 
 matrix = confusion_matrix(
@@ -128,4 +166,4 @@ print("\nConfusion Matrix")
 print(matrix)
 
 print("\nProbability Class Order")
-print(model.classes_)
+print(["H","D","A"])
