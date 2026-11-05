@@ -22,11 +22,8 @@ train, val, test = train_val_test_split(
 
 feature_columns = [ 
     column for column in df.columns
-    if column.startswith("home_", "away_", "elo_")
+    if column.startswith(("home_", "away_", "elo_"))
 ]
-
-x = df[feature_columns]
-y = ["FTR"]
 
 x_train = train[feature_columns]
 y_train = train["FTR"]
@@ -54,6 +51,12 @@ f1 = f1_score(
     zero_division=0
 )
 
+loss = log_loss(
+    y_test,
+    probabilities,
+    labels=model.classes_
+)
+
 matrix = confusion_matrix(
     y_test,
     predictions,
@@ -63,6 +66,9 @@ matrix = confusion_matrix(
 print("Logistic Regression")
 print(f"Accuracy: {accuracy:.4f}")
 print(f"Macro F1: {f1:.4f}")
+print(f"Log Loss: {loss:.4f}")
 
+print("\nClasses")
+print(model.classes_)
 print("\nConfusion Matrix")
 print(matrix)
