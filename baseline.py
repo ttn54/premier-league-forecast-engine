@@ -1,7 +1,11 @@
 import pandas as pd
 from sklearn.metrics import accuracy_score, f1_score, confusion_matrix
-from features import drop_cold_start, TEST_START
-
+from features import (
+    drop_cold_start,
+    train_val_test_split,
+    VAL_START,
+    TEST_START,
+)
 def always_home_baseline(y):
         return ["H"] * len(y)
 
@@ -10,11 +14,15 @@ def main():
     df = pd.read_csv("features.csv")
     df["Date"] = pd.to_datetime(df["Date"])
 
-    test = df[df["Date"] >= TEST_START]
-
     #drop cold start rows(less than 5 games)
     df= drop_cold_start(df, min_prior=5)
 
+    # Use same split as Logistic Regression
+    train, val, test = train_val_test_split(
+        df,
+        VAL_START,
+        TEST_START
+    )
     #Actual results
     y_test = test["FTR"]
 

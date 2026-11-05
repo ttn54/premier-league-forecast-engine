@@ -147,8 +147,8 @@ f1 = f1_score(
 
 loss = log_loss(
     y_test,
-    probabilities_hda,
-    labels=["H", "D", "A"]
+    probabilities,
+    labels=model.classes_
 )
 
 matrix = confusion_matrix(
