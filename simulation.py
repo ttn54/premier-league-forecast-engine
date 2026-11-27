@@ -228,8 +228,8 @@ def main():
     match_accuracy = accuracy_score(actual_results, predicted_results)
     match_log_loss = log_loss(
         actual_results,
-        probabilities,
-        labels=["H", "D", "A"]
+        probabilities[:, [2, 1, 0]],
+        labels=["A", "D", "H"]
     )
     print("\nRetrospective Match Evaluation")
     print(f"Accuracy: {match_accuracy:.4f}")
