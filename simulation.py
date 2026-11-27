@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+from features import drop_cold_start, build_features, REQUIRED_COLUMNS
 
 from logistic import (
     get_feature_columns,
@@ -102,15 +103,70 @@ def monte_carlo(fixtures, starting_points, n=10000):
 
     return results
 
+
+def generate_future_features(history, remaining_matches):
+    future_rows = [None] * len(remaining_matches)
+    history = history[REQUIRED_COLUMNS].copy()
+
+    batches = []
+    for position, (_, match) in enumerate(remaining_matches.iterrows()):
+        teams = {match["HomeTeam"], match["AwayTeam"]}
+        for batch in batches:
+            if teams.isdisjoint(batch["teams"]):
+                batch["teams"].update(teams)
+                batch["fixtures"].append((position, match))
+                break
+        else:
+            batches.append({
+                "teams": teams,
+                "fixtures": [(position, match)]
+            })
+
+    for batch in batches:
+        batch["fixtures"].sort(key=lambda item: item[1]["Date"])
+        placeholders = pd.DataFrame([
+            {
+                "Date": match["Date"],
+                "HomeTeam": match["HomeTeam"],
+                "AwayTeam": match["AwayTeam"],
+                "FTHG": 0,
+                "FTAG": 0,
+                "FTR": "D",
+                "HS": 0,
+                "AS": 0,
+                "HST": 0,
+                "AST": 0
+            }
+            for _, match in batch["fixtures"]
+        ])
+        combined = pd.concat(
+            [history, placeholders],
+            ignore_index=True
+        )
+        features = build_features(combined)
+        for (position, _), (_, row) in zip(
+            batch["fixtures"],
+            features.tail(len(batch["fixtures"])).iterrows()
+        ):
+            future_rows[position] = row
+
+    return pd.DataFrame(future_rows).reset_index(drop=True)
+
+
 def main():
     df = pd.read_csv("features.csv")
     df["Date"] = pd.to_datetime(df["Date"])
+    raw = pd.read_csv(
+        "merged_premier_league_data.csv",
+        usecols=REQUIRED_COLUMNS
+    )
+    raw["Date"] = pd.to_datetime(raw["Date"])
     season_start = "2025-08-01"
     season_end = "2026-08-01"
     cutoff = "2026-01-01"
-    season = df[
-        (df["Date"] >= season_start) &
-        (df["Date"] < season_end)
+    season = raw[
+        (raw["Date"] >= season_start) &
+        (raw["Date"] < season_end)
     ]
     completed_matches = season[season["Date"] < cutoff]
     remaining_matches = season[season["Date"] >= cutoff]
@@ -135,13 +191,35 @@ def main():
     ):
         print(f"{team}: {starting_points[team]}")
 
+    training_data = df[df["Date"] < cutoff]
+    training_data = drop_cold_start(
+        training_data,
+        min_prior=5
+    )
+    feature_columns = get_feature_columns(training_data)
+    x_train = training_data[feature_columns]
+    y_train = training_data["FTR"]
+    model = train_model(x_train, y_train)
+
+    history = raw[raw["Date"] < cutoff]
+    print("\nGenerating future match features...")
+    future_features = generate_future_features(
+        history,
+        remaining_matches
+    )
+    probabilities = predict_probabilities(
+        model,
+        future_features[feature_columns]
+    )
+    print("Generated probabilities:", probabilities.shape)
+
     fixtures = []
-    for _, match in remaining_matches.iterrows():
+    for i, match in future_features.iterrows():
         fixtures.append(
             (
                 match["HomeTeam"],
                 match["AwayTeam"],
-                [0.45, 0.25, 0.30]
+                probabilities[i]
             )
         )
     print("\nFixtures to simulate:", len(fixtures))
