@@ -52,6 +52,14 @@ def monte_carlo(fixtures, starting_points, n=10000):
         team: 0 for team in starting_points
     }
 
+    top_four_counts = {
+        team: 0 for team in starting_points
+    }
+
+    relegation_counts = {
+        team: 0 for team in starting_points
+    }
+
     for i in range(n):
 
         standings = simulate_season(
@@ -59,16 +67,28 @@ def monte_carlo(fixtures, starting_points, n=10000):
             starting_points
         )
 
+        # Count title winners
         winner = standings[0]
-
         title_counts[winner] += 1
 
-    title_probabilities = {
-        team: count / n
-        for team, count in title_counts.items()
+        # Count top-four finishes
+        for team in standings[:4]:
+            top_four_counts[team] += 1
+
+        # Count relegations
+        for team in standings[-3:]:
+            relegation_counts[team] += 1
+
+    results = {
+        team: {
+            "title": title_counts[team] / n,
+            "top_four": top_four_counts[team] / n,
+            "relegation": relegation_counts[team] / n
+        }
+        for team in starting_points
     }
 
-    return title_probabilities
+    return results
 
 def main():
     starting_points = {
@@ -85,8 +105,11 @@ def main():
 
     print("Title Probabilities")
 
-    for team, probability in results.items():
-        print(f"{team}: {probability:.2%}")
+    for team, probabilities in results.items():
+        print(team)
+        print(f"  Title: {probabilities['title']:.2%}")
+        print(f"  Top Four: {probabilities['top_four']:.2%}")
+        print(f"  Relegation: {probabilities['relegation']:.2%}")
 
 
 if __name__ == "__main__":
