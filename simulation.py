@@ -40,7 +40,7 @@ def simulate_season(fixtures, starting_points):
 
     standings = sorted(
         points,
-        key=points.get,
+        key=lambda team: (points[team], np.random.random()),
         reverse=True
     )
 
