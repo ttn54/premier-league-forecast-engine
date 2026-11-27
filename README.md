@@ -12,3 +12,11 @@ pip install -r requirements.txt
 python3 features.py        # regenerates features.csv from merged_premier_league_data.csv
 python3 -m pytest          # runs the tests
 ```
+
+## Evaluation
+
+`evaluate.py` scores every model on the test seasons (2020/21 onwards) and compares them to the always-home baseline and Bet365's odds. It saves a metrics table, confusion matrices, calibration plots and logistic regression feature importance to `results/`.
+
+```
+python3 evaluate.py
+```
