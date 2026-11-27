@@ -11,7 +11,13 @@ import numpy as np
 import pandas as pd
 from sklearn.calibration import calibration_curve
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import ConfusionMatrixDisplay, accuracy_score, confusion_matrix, f1_score
+from sklearn.metrics import (
+    ConfusionMatrixDisplay,
+    accuracy_score,
+    confusion_matrix,
+    f1_score,
+    precision_recall_fscore_support,
+)
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
@@ -47,9 +53,11 @@ def baseline_probs(y_train, n):
     return np.tile(rates.to_numpy(), (n, 1))
 
 
-def fit_logistic(train):
-    # same model as logistic.py
-    model = make_pipeline(StandardScaler(), LogisticRegression(C=10.0, max_iter=1000))
+def fit_logistic(train, class_weight=None):
+    # same model as logistic.py, class_weight="balanced" makes draws count more in training
+    model = make_pipeline(
+        StandardScaler(), LogisticRegression(C=10.0, max_iter=1000, class_weight=class_weight)
+    )
     model.fit(train[feature_cols(train)], train["FTR"])
     return model
 
@@ -77,6 +85,19 @@ def score(y, probs):
         "log_loss": -np.mean(np.log(true_probs)),
         "draws_predicted": int((preds == "D").sum()),
     }
+
+
+def per_outcome(y, probs):
+    # precision, recall and f1 for H, D and A separately
+    precision, recall, f1, _ = precision_recall_fscore_support(
+        y, predict(probs), labels=CLASSES, zero_division=0
+    )
+    row = {}
+    for i, outcome in enumerate(CLASSES):
+        row[f"{outcome}_precision"] = precision[i]
+        row[f"{outcome}_recall"] = recall[i]
+        row[f"{outcome}_f1"] = f1[i]
+    return row
 
 
 def plot_confusion(y, models, path):
@@ -138,12 +159,15 @@ def main():
 
     train, val, test = load_splits(args.features, args.raw)
     y = test["FTR"]
+    x_test = test[feature_cols(test)]
     logistic = fit_logistic(train)
+    weighted = fit_logistic(train, class_weight="balanced")
 
     # add new models here, with probabilities in H, D, A order
     models = {
         "Always home (baseline)": baseline_probs(train["FTR"], len(test)),
-        "Logistic regression": hda_probs(logistic, test[feature_cols(test)]),
+        "Logistic regression": hda_probs(logistic, x_test),
+        "Logistic regression (balanced)": hda_probs(weighted, x_test),
         "Bookmaker (Bet365)": odds_to_probs(test[ODDS_COLUMNS]),
     }
 
@@ -154,6 +178,11 @@ def main():
     table.to_csv(out / "metrics.csv", float_format="%.4f")
     print(f"test seasons: {len(test)} matches from {TEST_START}\n")
     print(table.to_string(float_format="%.4f"))
+
+    outcomes = pd.DataFrame({name: per_outcome(y, p) for name, p in models.items()}).T
+    outcomes.to_csv(out / "per_outcome.csv", float_format="%.4f")
+    print("\nper outcome")
+    print(outcomes.to_string(float_format="%.3f"))
 
     plot_confusion(y, models, out / "confusion_matrices.png")
     plot_calibration(y, models, out / "calibration.png")
