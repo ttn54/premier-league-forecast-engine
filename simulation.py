@@ -9,12 +9,18 @@ from logistic import (
     train_model,
     predict_probabilities
 )
+
+
+# Randomly sample a match outcome using the model's H/D/A probabilities
 def simulate_match(probabilities):
     return np.random.choice(
         ["H", "D", "A"],
         p=probabilities
     )
 
+
+# Award points according to Premier League scoring rules:
+# wins earn 3 points, draws earn 1 point, and losses earn 0 points.
 def update_points(points, home_team, away_team, result):
     if result == "H":
         points[home_team] += 3
@@ -27,6 +33,7 @@ def update_points(points, home_team, away_team, result):
         points[away_team] += 3
 
 
+# Reconstruct the league standings using actual completed matches.
 def calculate_starting_points(completed_matches, teams):
     points = {team: 0 for team in teams}
     for _, match in completed_matches.iterrows():
@@ -40,6 +47,7 @@ def calculate_starting_points(completed_matches, teams):
 
 
 def simulate_season(fixtures, starting_points):
+    # Copy starting points so each simulation begins with the same standings.
     points = starting_points.copy()
 
     for home_team, away_team, probabilities in fixtures:
@@ -53,6 +61,7 @@ def simulate_season(fixtures, starting_points):
             result
         )
 
+    # Randomly break ties because the classification model does not predict goal difference.
     standings = sorted(
         points,
         key=lambda team: (points[team], np.random.random()),
@@ -61,6 +70,8 @@ def simulate_season(fixtures, starting_points):
 
     return standings
 
+
+# Simulate the remaining season n times to estimate each team's outcome probabilities.
 def monte_carlo(fixtures, starting_points, n=10000):
 
     title_counts = {
@@ -94,6 +105,7 @@ def monte_carlo(fixtures, starting_points, n=10000):
         for team in standings[-3:]:
             relegation_counts[team] += 1
 
+    # Convert outcome frequencies into probabilities.
     results = {
         team: {
             "title": title_counts[team] / n,
@@ -106,14 +118,18 @@ def monte_carlo(fixtures, starting_points, n=10000):
     return results
 
 
+# Generate future fixture features from pre-cutoff information to prevent data leakage.
 def generate_future_features(history, remaining_matches):
     future_rows = [None] * len(remaining_matches)
     history = history[REQUIRED_COLUMNS].copy()
 
+    # Batch fixtures with disjoint teams so dummy results cannot affect one another's
+    # features, while reducing the number of feature-pipeline executions.
     batches = []
     for position, (_, match) in enumerate(remaining_matches.iterrows()):
         teams = {match["HomeTeam"], match["AwayTeam"]}
         for batch in batches:
+            # Only add a fixture when neither team already appears in this batch.
             if teams.isdisjoint(batch["teams"]):
                 batch["teams"].update(teams)
                 batch["fixtures"].append((position, match))
@@ -126,6 +142,7 @@ def generate_future_features(history, remaining_matches):
 
     for batch in batches:
         batch["fixtures"].sort(key=lambda item: item[1]["Date"])
+        # Use dummy results, not actual future statistics; features are computed pre-match.
         placeholders = pd.DataFrame([
             {
                 "Date": match["Date"],
@@ -141,11 +158,14 @@ def generate_future_features(history, remaining_matches):
             }
             for _, match in batch["fixtures"]
         ])
+        # Append placeholders to the known historical matches.
         combined = pd.concat(
             [history, placeholders],
             ignore_index=True
         )
+        # Reuse the existing rolling-statistics and Elo feature pipeline.
         features = build_features(combined)
+        # Restore the original fixture order after the pipeline sorts by date.
         for (position, _), (_, row) in zip(
             batch["fixtures"],
             features.tail(len(batch["fixtures"])).iterrows()
@@ -156,10 +176,13 @@ def generate_future_features(history, remaining_matches):
 
 
 def main():
+    # Set random seed for reproducible simulation results.
     np.random.seed(42)
 
+    # Load engineered features for model training.
     df = pd.read_csv("features.csv")
     df["Date"] = pd.to_datetime(df["Date"])
+    # Load raw matches to preserve the complete fixture list.
     raw = pd.read_csv(
         "merged_premier_league_data.csv",
         usecols=REQUIRED_COLUMNS
@@ -172,9 +195,11 @@ def main():
         (raw["Date"] >= season_start) &
         (raw["Date"] < season_end)
     ]
+    # Separate completed and remaining matches at the simulation cutoff.
     completed_matches = season[season["Date"] < cutoff]
     remaining_matches = season[season["Date"] >= cutoff]
 
+    # Identify participating teams and reconstruct their starting standings.
     teams = sorted(
         set(season["HomeTeam"]) |
         set(season["AwayTeam"])
@@ -195,6 +220,7 @@ def main():
     ):
         print(f"{team}: {starting_points[team]}")
 
+    # Train Logistic Regression exclusively on matches before the cutoff.
     training_data = df[df["Date"] < cutoff]
     training_data = drop_cold_start(
         training_data,
@@ -207,25 +233,30 @@ def main():
 
     history = raw[raw["Date"] < cutoff]
     print("\nGenerating future match features...")
+    # Freeze historical form and Elo ratings at the simulation cutoff.
     future_features = generate_future_features(
         history,
         remaining_matches
     )
+    # Predict H/D/A probabilities for each remaining fixture.
     probabilities = predict_probabilities(
         model,
         future_features[feature_columns]
     )
     print("Generated probabilities:", probabilities.shape)
+    # Verify every fixture has three valid probabilities summing to one.
     assert probabilities.shape == (len(remaining_matches), 3)
     assert np.isfinite(probabilities).all()
     assert (probabilities >= 0).all()
     assert np.allclose(probabilities.sum(axis=1), 1.0)
 
+    # Compare predicted match outcomes with the actual retrospective results.
     actual_results = remaining_matches["FTR"].to_numpy()
     predicted_results = np.array(["H", "D", "A"])[
         np.argmax(probabilities, axis=1)
     ]
     match_accuracy = accuracy_score(actual_results, predicted_results)
+    # sklearn log_loss uses alphabetical class order, so convert H/D/A to A/D/H.
     match_log_loss = log_loss(
         actual_results,
         probabilities[:, [2, 1, 0]],
@@ -251,6 +282,7 @@ def main():
         starting_points,
         n=10000
     )
+    # Verify each simulated season has one champion, four top-four teams, and three relegated teams.
     assert np.isclose(
         sum(result["title"] for result in results.values()),
         1.0
@@ -264,6 +296,7 @@ def main():
         3.0
     )
 
+    # Reconstruct actual final standings using points, goal difference, and goals scored.
     actual_points = calculate_starting_points(season, teams)
     goal_difference = {team: 0 for team in teams}
     goals_for = {team: 0 for team in teams}
@@ -302,6 +335,7 @@ def main():
         lambda team: actual_rank[team] > len(teams) - 3
     )
     print("\nRetrospective Standings Brier Scores")
+    # Compare predicted event probabilities with actual outcomes; lower is better.
     for event in ("title", "top_four", "relegation"):
         brier_score = (
             results_df[event] - results_df[f"actual_{event}"].astype(float)
@@ -313,6 +347,7 @@ def main():
         "title",
         ascending=False
     )
+    # Export probabilities and actual outcomes for visualization and reporting.
     results_df.to_csv("simulation_results.csv")
     print(results_df)
 
