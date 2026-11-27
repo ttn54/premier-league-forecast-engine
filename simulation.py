@@ -1,6 +1,11 @@
 import numpy as np
 import pandas as pd
 
+from logistic import (
+    get_feature_columns,
+    train_model,
+    predict_probabilities
+)
 def simulate_match(probabilities):
     return np.random.choice(
         ["H", "D", "A"],
@@ -18,11 +23,18 @@ def update_points(points, home_team, away_team, result):
     elif result == "A":
         points[away_team] += 3
 
-fixtures = [
-    ("Arsenal", "Chelsea", [0.5, 0.2, 0.3]),
-    ("Liverpool", "Arsenal", [0.4, 0.3, 0.3]),
-    ("Chelsea", "Liverpool", [0.3, 0.2, 0.5])
-]
+
+def calculate_starting_points(completed_matches, teams):
+    points = {team: 0 for team in teams}
+    for _, match in completed_matches.iterrows():
+        update_points(
+            points,
+            match["HomeTeam"],
+            match["AwayTeam"],
+            match["FTR"]
+        )
+    return points
+
 
 def simulate_season(fixtures, starting_points):
     points = starting_points.copy()
@@ -91,11 +103,48 @@ def monte_carlo(fixtures, starting_points, n=10000):
     return results
 
 def main():
-    starting_points = {
-        "Arsenal": 0,
-        "Chelsea": 0,
-        "Liverpool": 0
-    }
+    df = pd.read_csv("features.csv")
+    df["Date"] = pd.to_datetime(df["Date"])
+    season_start = "2025-08-01"
+    season_end = "2026-08-01"
+    cutoff = "2026-01-01"
+    season = df[
+        (df["Date"] >= season_start) &
+        (df["Date"] < season_end)
+    ]
+    completed_matches = season[season["Date"] < cutoff]
+    remaining_matches = season[season["Date"] >= cutoff]
+
+    teams = sorted(
+        set(season["HomeTeam"]) |
+        set(season["AwayTeam"])
+    )
+    starting_points = calculate_starting_points(
+        completed_matches,
+        teams
+    )
+    print("Number of teams:", len(teams))
+    print("Completed matches:", len(completed_matches))
+    print("Remaining matches:", len(remaining_matches))
+
+    print("\nStarting Standings")
+    for team in sorted(
+        starting_points,
+        key=starting_points.get,
+        reverse=True
+    ):
+        print(f"{team}: {starting_points[team]}")
+
+    fixtures = []
+    for _, match in remaining_matches.iterrows():
+        fixtures.append(
+            (
+                match["HomeTeam"],
+                match["AwayTeam"],
+                [0.45, 0.25, 0.30]
+            )
+        )
+    print("\nFixtures to simulate:", len(fixtures))
 
     results = monte_carlo(
         fixtures,
@@ -103,7 +152,7 @@ def main():
         n=10000
     )
 
-    print("Title Probabilities")
+    print("\nSeason Simulation Results")
 
     for team, probabilities in results.items():
         print(team)
