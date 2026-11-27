@@ -1,5 +1,7 @@
 import numpy as np
 import pandas as pd
+from sklearn.metrics import accuracy_score, log_loss
+
 from features import drop_cold_start, build_features, REQUIRED_COLUMNS
 
 from logistic import (
@@ -154,6 +156,8 @@ def generate_future_features(history, remaining_matches):
 
 
 def main():
+    np.random.seed(42)
+
     df = pd.read_csv("features.csv")
     df["Date"] = pd.to_datetime(df["Date"])
     raw = pd.read_csv(
@@ -212,6 +216,24 @@ def main():
         future_features[feature_columns]
     )
     print("Generated probabilities:", probabilities.shape)
+    assert probabilities.shape == (len(remaining_matches), 3)
+    assert np.isfinite(probabilities).all()
+    assert (probabilities >= 0).all()
+    assert np.allclose(probabilities.sum(axis=1), 1.0)
+
+    actual_results = remaining_matches["FTR"].to_numpy()
+    predicted_results = np.array(["H", "D", "A"])[
+        np.argmax(probabilities, axis=1)
+    ]
+    match_accuracy = accuracy_score(actual_results, predicted_results)
+    match_log_loss = log_loss(
+        actual_results,
+        probabilities,
+        labels=["H", "D", "A"]
+    )
+    print("\nRetrospective Match Evaluation")
+    print(f"Accuracy: {match_accuracy:.4f}")
+    print(f"Log Loss: {match_log_loss:.4f}")
 
     fixtures = []
     for i, match in future_features.iterrows():
@@ -229,14 +251,70 @@ def main():
         starting_points,
         n=10000
     )
+    assert np.isclose(
+        sum(result["title"] for result in results.values()),
+        1.0
+    )
+    assert np.isclose(
+        sum(result["top_four"] for result in results.values()),
+        4.0
+    )
+    assert np.isclose(
+        sum(result["relegation"] for result in results.values()),
+        3.0
+    )
+
+    actual_points = calculate_starting_points(season, teams)
+    goal_difference = {team: 0 for team in teams}
+    goals_for = {team: 0 for team in teams}
+    for _, match in season.iterrows():
+        home_goals = match["FTHG"]
+        away_goals = match["FTAG"]
+        goal_difference[match["HomeTeam"]] += home_goals - away_goals
+        goal_difference[match["AwayTeam"]] += away_goals - home_goals
+        goals_for[match["HomeTeam"]] += home_goals
+        goals_for[match["AwayTeam"]] += away_goals
+    actual_standings = sorted(
+        teams,
+        key=lambda team: (
+            actual_points[team],
+            goal_difference[team],
+            goals_for[team]
+        ),
+        reverse=True
+    )
+    actual_rank = {
+        team: rank
+        for rank, team in enumerate(actual_standings, start=1)
+    }
+
+    results_df = pd.DataFrame.from_dict(results, orient="index")
+    results_df.index.name = "Team"
+    results_df["actual_rank"] = pd.Series(actual_rank)
+    results_df["actual_points"] = pd.Series(actual_points)
+    results_df["actual_title"] = results_df.index.map(
+        lambda team: actual_rank[team] == 1
+    )
+    results_df["actual_top_four"] = results_df.index.map(
+        lambda team: actual_rank[team] <= 4
+    )
+    results_df["actual_relegation"] = results_df.index.map(
+        lambda team: actual_rank[team] > len(teams) - 3
+    )
+    print("\nRetrospective Standings Brier Scores")
+    for event in ("title", "top_four", "relegation"):
+        brier_score = (
+            results_df[event] - results_df[f"actual_{event}"].astype(float)
+        ).pow(2).mean()
+        print(f"{event.replace('_', ' ').title()}: {brier_score:.4f}")
 
     print("\nSeason Simulation Results")
-
-    for team, probabilities in results.items():
-        print(team)
-        print(f"  Title: {probabilities['title']:.2%}")
-        print(f"  Top Four: {probabilities['top_four']:.2%}")
-        print(f"  Relegation: {probabilities['relegation']:.2%}")
+    results_df = results_df.sort_values(
+        "title",
+        ascending=False
+    )
+    results_df.to_csv("simulation_results.csv")
+    print(results_df)
 
 
 if __name__ == "__main__":
