@@ -4,6 +4,7 @@ import pytest
 
 from models import (
     CLASSIFIERS,
+    hda_log_loss,
     reorder_probabilities,
     predict_with_model,
     train_model,
@@ -34,3 +35,9 @@ def test_model_outputs():
     assert np.allclose(probabilities.sum(axis=1), 1.0, atol=1e-5)
     assert set(predictions).issubset(set(CLASSIFIERS))
 
+
+def test_hda_log_loss():
+    y = ["H", "A"]
+    probabilities = np.array([[0.7, 0.2, 0.1], [0.1, 0.3, 0.6]])
+    expected = -np.mean(np.log([0.7, 0.6]))
+    assert np.isclose(hda_log_loss(y, probabilities), expected)

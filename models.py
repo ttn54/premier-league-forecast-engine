@@ -42,11 +42,15 @@ def reorder_probabilities(probabilities, model_classes):
     class_order = list(model_classes)
     return probabilities[:, [class_order.index(c) for c in CLASSIFIERS]]
 
+def hda_log_loss(y_true, probabilities):
+    # sklearn expects the columns in sorted label order (A, D, H), ours are H, D, A
+    return log_loss(y_true, probabilities[:, ::-1], labels=["A", "D", "H"])
+
 def eval_predictions(name, y_true, predictions, probabilities):
     acc = accuracy_score(y_true, predictions)
     f1 = f1_score(y_true, predictions, average="macro")
     matrix = confusion_matrix(y_true, predictions, labels=CLASSIFIERS)
-    loss = log_loss(y_true, probabilities, labels=CLASSIFIERS)
+    loss = hda_log_loss(y_true, probabilities)
 
     print(f"\n{name}")
     print(f"Accuracy: {acc:.4f}")
@@ -78,7 +82,7 @@ def tune_random_forest(x_train, y_train, x_val, y_val, class_weight=None):
         clf.fit(x_train, y_train)
 
         val_probabilities = reorder_probabilities(clf.predict_proba(x_val), clf.classes_)
-        loss = log_loss(y_val, val_probabilities, labels=CLASSIFIERS)
+        loss = hda_log_loss(y_val, val_probabilities)
 
         if loss < best_score:
             best_score = loss
@@ -109,7 +113,7 @@ def tune_gradient_boosting(x_train, y_train, x_val, y_val, class_weight=None):
         clf.fit(x_train, y_train)
 
         val_probabilities = reorder_probabilities(clf.predict_proba(x_val), clf.classes_)
-        loss = log_loss(y_val, val_probabilities, labels=CLASSIFIERS)
+        loss = hda_log_loss(y_val, val_probabilities)
 
         if loss < best_score:
             best_score = loss
