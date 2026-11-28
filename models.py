@@ -218,57 +218,67 @@ def tune_nn(x_train, y_train, x_val, y_val, class_weight=None):
 
     return best_score, best_model, best_config, scaler
 
-def main():
-    x_train, y_train, x_val, y_val, x_test, y_test, test_info = load_and_split_data()
-    ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
+def balanced_weights(y):
+    # same formula as class_weight="balanced" in sklearn, in H, D, A order
+    counts = y.value_counts()
+    return [len(y) / (len(CLASSIFIERS) * counts[c]) for c in CLASSIFIERS]
+
+def train_all(x_train, y_train, x_val, y_val, x_test, y_test, balanced=False):
+    tag = " (balanced)" if balanced else ""
+    suffix = "_balanced" if balanced else ""
+    sk_weight = "balanced" if balanced else None
+    nn_weight = balanced_weights(y_train) if balanced else None
 
     # Random Forest
-    rf_score, rf_model, rf_params = tune_random_forest(x_train, y_train, x_val, y_val)
-    print(f"Best Random Forest parameters: {rf_params} with log loss: {rf_score:.4f}")
+    rf_score, rf_model, rf_params = tune_random_forest(x_train, y_train, x_val, y_val, class_weight=sk_weight)
+    print(f"Best Random Forest{tag} parameters: {rf_params} with log loss: {rf_score:.4f}")
 
-    eval_predictions("Random Forest - Validation", y_val, rf_model.predict(x_val), 
+    eval_predictions(f"Random Forest{tag} - Validation", y_val, rf_model.predict(x_val),
                     reorder_probabilities(rf_model.predict_proba(x_val), rf_model.classes_))
 
     rf_test_probabilities = reorder_probabilities(rf_model.predict_proba(x_test), rf_model.classes_)
-    eval_predictions("Random Forest - Test", y_test, rf_model.predict(x_test), rf_test_probabilities)
+    eval_predictions(f"Random Forest{tag} - Test", y_test, rf_model.predict(x_test), rf_test_probabilities)
 
     # Gradient Boosting
-    gb_score, gb_model, gb_params = tune_gradient_boosting(x_train, y_train, x_val, y_val)
-    print(f"Best Gradient Boosting parameters: {gb_params} with log loss: {gb_score:.4f}")
+    gb_score, gb_model, gb_params = tune_gradient_boosting(x_train, y_train, x_val, y_val, class_weight=sk_weight)
+    print(f"Best Gradient Boosting{tag} parameters: {gb_params} with log loss: {gb_score:.4f}")
 
-    eval_predictions("Gradient Boosting - Validation", y_val, gb_model.predict(x_val),
+    eval_predictions(f"Gradient Boosting{tag} - Validation", y_val, gb_model.predict(x_val),
                     reorder_probabilities(gb_model.predict_proba(x_val), gb_model.classes_))
 
     gb_test_probabilities = reorder_probabilities(gb_model.predict_proba(x_test), gb_model.classes_)
-    eval_predictions("Gradient Boosting - Test", y_test, gb_model.predict(x_test), gb_test_probabilities)
+    eval_predictions(f"Gradient Boosting{tag} - Test", y_test, gb_model.predict(x_test), gb_test_probabilities)
 
     # Neural Network
-    nn_score, nn_model, nn_config, scaler = tune_nn(x_train, y_train, x_val, y_val)
-    print(f"Best Neural Network configuration: {nn_config} with log loss: {nn_score:.4f}")
-    
+    nn_score, nn_model, nn_config, scaler = tune_nn(x_train, y_train, x_val, y_val, class_weight=nn_weight)
+    print(f"Best Neural Network{tag} configuration: {nn_config} with log loss: {nn_score:.4f}")
+
     nn_val_predictions, nn_val_probabilities = predict_with_model(nn_model, scaler, x_val)
-    eval_predictions("Neural Network - Validation", y_val, nn_val_predictions, nn_val_probabilities)
+    eval_predictions(f"Neural Network{tag} - Validation", y_val, nn_val_predictions, nn_val_probabilities)
 
     nn_test_predictions, nn_test_probabilities = predict_with_model(nn_model, scaler, x_test)
-    eval_predictions("Neural Network - Test", y_test, nn_test_predictions, nn_test_probabilities)
+    eval_predictions(f"Neural Network{tag} - Test", y_test, nn_test_predictions, nn_test_probabilities)
 
     # Save models and scalers
-    joblib.dump(rf_model, ARTIFACTS_DIR / "random_forest_model.joblib")
-    joblib.dump(gb_model, ARTIFACTS_DIR / "gradient_boosting_model.joblib")
-    torch.save({"state_dict": nn_model.state_dict(), "config": nn_config, "scaler": scaler}, ARTIFACTS_DIR / "neural_network_model.pt")
+    joblib.dump(rf_model, ARTIFACTS_DIR / f"random_forest_model{suffix}.joblib")
+    joblib.dump(gb_model, ARTIFACTS_DIR / f"gradient_boosting_model{suffix}.joblib")
+    torch.save({"state_dict": nn_model.state_dict(), "config": nn_config, "scaler": scaler},
+               ARTIFACTS_DIR / f"neural_network_model{suffix}.pt")
 
-    np.savez(ARTIFACTS_DIR / "test_probabilities.npz",
+    np.savez(ARTIFACTS_DIR / f"test_probabilities{suffix}.npz",
                 rf=rf_test_probabilities,
                 gb=gb_test_probabilities,
                 nn=nn_test_probabilities,
                 y_test=y_test.values,
     )
 
+def main():
+    x_train, y_train, x_val, y_val, x_test, y_test, test_info = load_and_split_data()
+    ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
+
+    train_all(x_train, y_train, x_val, y_val, x_test, y_test)
+    # same models again with class weights, to see if they pick up more draws
+    train_all(x_train, y_train, x_val, y_val, x_test, y_test, balanced=True)
+
 if __name__ == "__main__":
     main()
-
-
-
-
-
-

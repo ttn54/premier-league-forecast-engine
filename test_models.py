@@ -4,6 +4,7 @@ import pytest
 
 from models import (
     CLASSIFIERS,
+    balanced_weights,
     hda_log_loss,
     reorder_probabilities,
     predict_with_model,
@@ -41,3 +42,9 @@ def test_hda_log_loss():
     probabilities = np.array([[0.7, 0.2, 0.1], [0.1, 0.3, 0.6]])
     expected = -np.mean(np.log([0.7, 0.6]))
     assert np.isclose(hda_log_loss(y, probabilities), expected)
+
+def test_balanced_weights_favour_rare_classes():
+    y = pd.Series(["H"] * 5 + ["D"] * 2 + ["A"] * 3)
+    weights = balanced_weights(y)
+    assert weights[1] > weights[2] > weights[0]
+    assert np.isclose(sum(w * n for w, n in zip(weights, [5, 2, 3])), len(y))
