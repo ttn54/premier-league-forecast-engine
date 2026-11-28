@@ -1,0 +1,9 @@
+subset,model,matches,accuracy,macro_f1,log_loss,draws_predicted
+All 2026/27 matches,Always home (baseline),110,0.4364,0.2025,1.0775,0
+All 2026/27 matches,Logistic regression,110,0.4727,0.3488,1.0342,0
+All 2026/27 matches,Logistic regression (+ xG),110,0.4455,0.3199,1.0515,0
+All 2026/27 matches,Bookmaker (Bet365),110,0.4818,0.3613,1.0244,0
+Post cold-start (min_prior>=5),Always home (baseline),96,0.4271,0.1995,1.0853,0
+Post cold-start (min_prior>=5),Logistic regression,96,0.4583,0.3432,1.0467,0
+Post cold-start (min_prior>=5),Logistic regression (+ xG),96,0.4271,0.3099,1.0633,0
+Post cold-start (min_prior>=5),Bookmaker (Bet365),96,0.4792,0.3646,1.0242,0
