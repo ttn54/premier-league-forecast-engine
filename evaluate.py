@@ -22,6 +22,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 from features import TEST_START, VAL_START, drop_cold_start, train_val_test_split
+from models import MatchNN, predict_with_model, reorder_probabilities
 
 CLASSES = ["H", "D", "A"]
 ODDS_COLUMNS = ["B365H", "B365D", "B365A"]
@@ -69,6 +70,34 @@ def hda_probs(model, x):
     return probs[:, [classes.index(c) for c in CLASSES]]
 
 
+def load_saved_models(artifacts):
+    # models trained and tuned by models.py, empty if it hasn't been run yet
+    import joblib
+    import torch
+
+    artifacts = Path(artifacts)
+    loaded = {}
+    for name, file in [("Random forest", "random_forest_model.joblib"),
+                       ("Gradient boosting", "gradient_boosting_model.joblib")]:
+        if (artifacts / file).exists():
+            loaded[name] = joblib.load(artifacts / file)
+    nn_path = artifacts / "neural_network_model.pt"
+    if nn_path.exists():
+        saved = torch.load(nn_path, weights_only=False)
+        config = saved["config"]
+        net = MatchNN(saved["scaler"].n_features_in_, hidden_layer=config["hidden_layer"], dropout=config["dropout"])
+        net.load_state_dict(saved["state_dict"])
+        loaded["Neural network"] = (net, saved["scaler"])
+    return loaded
+
+
+def saved_model_probs(model, x):
+    if isinstance(model, tuple):
+        net, scaler = model
+        return predict_with_model(net, scaler, x)[1]
+    return reorder_probabilities(model.predict_proba(x), model.classes_)
+
+
 def predict(probs):
     return np.array(CLASSES)[np.asarray(probs).argmax(axis=1)]
 
@@ -101,8 +130,12 @@ def per_outcome(y, probs):
 
 
 def plot_confusion(y, models, path):
-    fig, axes = plt.subplots(1, len(models), figsize=(4.5 * len(models), 4))
-    for ax, (name, probs) in zip(np.atleast_1d(axes), models.items()):
+    cols = min(len(models), 4)
+    rows = -(-len(models) // cols)
+    fig, axes = plt.subplots(rows, cols, figsize=(4.5 * cols, 4 * rows), squeeze=False)
+    for ax in axes.flat[len(models):]:
+        ax.axis("off")
+    for ax, (name, probs) in zip(axes.flat, models.items()):
         matrix = confusion_matrix(y, predict(probs), labels=CLASSES)
         ConfusionMatrixDisplay(matrix, display_labels=CLASSES).plot(ax=ax, colorbar=False, cmap="Blues")
         ax.set_title(name)
@@ -139,12 +172,12 @@ def logistic_importance(model, columns):
     return pd.Series(np.abs(coefs).mean(axis=0), index=columns).sort_values(ascending=False)
 
 
-def plot_importance(importance, path, top=15):
+def plot_importance(importance, path, title, xlabel, top=15):
     top_features = importance.head(top)[::-1]
     fig, ax = plt.subplots(figsize=(7, 6))
     ax.barh(top_features.index, top_features.values)
-    ax.set_xlabel("mean |coefficient|")
-    ax.set_title(f"Logistic regression: top {top} features")
+    ax.set_xlabel(xlabel)
+    ax.set_title(f"{title}: top {top} features")
     fig.tight_layout()
     fig.savefig(path, dpi=150)
     plt.close(fig)
@@ -155,6 +188,7 @@ def main():
     parser.add_argument("--features", default="features.csv")
     parser.add_argument("--raw", default="merged_premier_league_data.csv")
     parser.add_argument("--out", default="results")
+    parser.add_argument("--artifacts", default="artifacts")
     args = parser.parse_args()
 
     train, val, test = load_splits(args.features, args.raw)
@@ -168,8 +202,13 @@ def main():
         "Always home (baseline)": baseline_probs(train["FTR"], len(test)),
         "Logistic regression": hda_probs(logistic, x_test),
         "Logistic regression (balanced)": hda_probs(weighted, x_test),
-        "Bookmaker (Bet365)": odds_to_probs(test[ODDS_COLUMNS]),
     }
+    saved = load_saved_models(args.artifacts)
+    if not saved:
+        print(f"no saved models in {args.artifacts}/, run python3 models.py first to include them\n")
+    for name, model in saved.items():
+        models[name] = saved_model_probs(model, x_test)
+    models["Bookmaker (Bet365)"] = odds_to_probs(test[ODDS_COLUMNS])
 
     out = Path(args.out)
     out.mkdir(exist_ok=True)
@@ -188,7 +227,12 @@ def main():
     plot_calibration(y, models, out / "calibration.png")
     importance = logistic_importance(logistic, feature_cols(train))
     importance.to_csv(out / "logistic_importance.csv", header=["importance"], float_format="%.4f")
-    plot_importance(importance, out / "logistic_importance.png")
+    plot_importance(importance, out / "logistic_importance.png", "Logistic regression", "mean |coefficient|")
+    if "Random forest" in saved:
+        forest = pd.Series(saved["Random forest"].feature_importances_, index=feature_cols(train))
+        forest = forest.sort_values(ascending=False)
+        forest.to_csv(out / "forest_importance.csv", header=["importance"], float_format="%.4f")
+        plot_importance(forest, out / "forest_importance.png", "Random forest", "mean decrease in impurity")
     print(f"\nsaved tables and plots to {out}/")
 
 
