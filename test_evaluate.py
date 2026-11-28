@@ -8,6 +8,7 @@ from evaluate import (
     feature_cols,
     fit_logistic,
     hda_probs,
+    load_saved_models,
     load_splits,
     odds_to_probs,
     per_outcome,
@@ -72,3 +73,7 @@ def test_balanced_weights_predict_more_draws(splits):
     plain = predict(hda_probs(fit_logistic(train), x))
     balanced = predict(hda_probs(fit_logistic(train, class_weight="balanced"), x))
     assert (balanced == "D").sum() > (plain == "D").sum()
+
+
+def test_no_saved_models_means_empty(tmp_path):
+    assert load_saved_models(tmp_path) == {}
