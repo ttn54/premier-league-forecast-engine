@@ -15,7 +15,7 @@ python3 -m pytest          # runs the tests
 
 ## Evaluation
 
-`evaluate.py` scores every model on the test seasons (2020/21 onwards) and compares them to the always-home baseline and Bet365's odds. The random forest, gradient boosting and neural network are loaded from `artifacts/`, so run `models.py` first. It also checks class weighting for draws (logistic regression with `class_weight="balanced"`). It saves a metrics table, a per-outcome table, confusion matrices, calibration plots and feature importance for logistic regression and the random forest to `results/`.
+`evaluate.py` scores every model on the test seasons (2020/21 onwards) and compares them to the always-home baseline and Bet365's odds. The random forest, gradient boosting and neural network are loaded from `artifacts/`, so run `models.py` first. Every model is also trained with balanced class weights, to check whether that helps with draws. It saves a metrics table, a per-outcome table, confusion matrices, calibration plots and feature importance for logistic regression and the random forest to `results/`. The figures in `results/` are committed so they can go straight into the report; `artifacts/` is not.
 
 ```
 python3 models.py      # trains and saves the tree models and neural network to artifacts/
