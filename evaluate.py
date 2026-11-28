@@ -77,17 +77,22 @@ def load_saved_models(artifacts):
 
     artifacts = Path(artifacts)
     loaded = {}
-    for name, file in [("Random forest", "random_forest_model.joblib"),
-                       ("Gradient boosting", "gradient_boosting_model.joblib")]:
-        if (artifacts / file).exists():
-            loaded[name] = joblib.load(artifacts / file)
-    nn_path = artifacts / "neural_network_model.pt"
-    if nn_path.exists():
-        saved = torch.load(nn_path, weights_only=False)
-        config = saved["config"]
-        net = MatchNN(saved["scaler"].n_features_in_, hidden_layer=config["hidden_layer"], dropout=config["dropout"])
-        net.load_state_dict(saved["state_dict"])
-        loaded["Neural network"] = (net, saved["scaler"])
+    for base, file in [("Random forest", "random_forest_model"),
+                       ("Gradient boosting", "gradient_boosting_model"),
+                       ("Neural network", "neural_network_model")]:
+        for suffix, tag in [("", ""), ("_balanced", " (balanced)")]:
+            if file.startswith("neural"):
+                path = artifacts / f"{file}{suffix}.pt"
+                if not path.exists():
+                    continue
+                saved = torch.load(path, weights_only=False)
+                config = saved["config"]
+                net = MatchNN(saved["scaler"].n_features_in_, hidden_layer=config["hidden_layer"],
+                              dropout=config["dropout"])
+                net.load_state_dict(saved["state_dict"])
+                loaded[base + tag] = (net, saved["scaler"])
+            elif (artifacts / f"{file}{suffix}.joblib").exists():
+                loaded[base + tag] = joblib.load(artifacts / f"{file}{suffix}.joblib")
     return loaded
 
 
@@ -127,6 +132,22 @@ def per_outcome(y, probs):
         row[f"{outcome}_recall"] = recall[i]
         row[f"{outcome}_f1"] = f1[i]
     return row
+
+
+def plot_table(df, labels, fmt, title, path):
+    cells = [[fmt(col, v) for col, v in row.items()] for _, row in df.iterrows()]
+    fig, ax = plt.subplots(figsize=(1.3 * len(labels) + 3, 0.4 * len(df) + 1))
+    ax.axis("off")
+    table = ax.table(cellText=cells, rowLabels=df.index, colLabels=labels, loc="center", cellLoc="center")
+    table.auto_set_font_size(False)
+    table.set_fontsize(10)
+    table.scale(1, 1.5)
+    for (r, c), cell in table.get_celld().items():
+        if r == 0:
+            cell.set_text_props(weight="bold")
+    ax.set_title(title, fontsize=11)
+    fig.savefig(path, dpi=170, bbox_inches="tight")
+    plt.close(fig)
 
 
 def plot_confusion(y, models, path):
@@ -223,8 +244,20 @@ def main():
     print("\nper outcome")
     print(outcomes.to_string(float_format="%.3f"))
 
+    plot_table(table, ["Accuracy", "Macro F1", "Log loss", "Draws predicted"],
+               lambda col, v: str(int(v)) if col == "draws_predicted" else f"{v:.4f}",
+               f"Test seasons from {TEST_START[:4]}/{int(TEST_START[2:4]) + 1} ({len(test):,} matches)",
+               out / "metrics_table.png")
+    cols = ["H_recall", "H_f1", "D_precision", "D_recall", "D_f1", "A_recall", "A_f1"]
+    plot_table(outcomes[cols], ["H recall", "H F1", "D precision", "D recall", "D F1", "A recall", "A F1"],
+               lambda col, v: f"{v:.3f}", "Results per outcome (test seasons)", out / "per_outcome_table.png")
+
     plot_confusion(y, models, out / "confusion_matrices.png")
-    plot_calibration(y, models, out / "calibration.png")
+    # balanced models get their own calibration plot so each one stays readable
+    plain = {n: p for n, p in models.items() if "balanced" not in n}
+    weighted = {n: p for n, p in models.items() if "balanced" in n or n.startswith("Bookmaker")}
+    plot_calibration(y, plain, out / "calibration.png")
+    plot_calibration(y, weighted, out / "calibration_balanced.png")
     importance = logistic_importance(logistic, feature_cols(train))
     importance.to_csv(out / "logistic_importance.csv", header=["importance"], float_format="%.4f")
     plot_importance(importance, out / "logistic_importance.png", "Logistic regression", "mean |coefficient|")
