@@ -1,0 +1,11 @@
+,accuracy,macro_f1,log_loss,draws_predicted
+Always home (baseline),0.4312,0.2008,1.0741,0
+Logistic regression,0.5255,0.4003,0.9919,39
+Logistic regression (balanced),0.4818,0.4525,1.0187,535
+Random forest,0.5273,0.3855,0.9945,0
+Random forest (balanced),0.4859,0.4557,1.0089,537
+Gradient boosting,0.5255,0.3932,1.0095,39
+Gradient boosting (balanced),0.4932,0.4414,1.0173,384
+Neural network,0.5191,0.3813,0.9901,0
+Neural network (balanced),0.5000,0.4479,1.0086,357
+Bookmaker (Bet365),0.5456,0.4050,0.9728,0

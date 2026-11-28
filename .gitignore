@@ -7,3 +7,6 @@ env/
 # Raw data files
 *.dat
 data/
+
+# trained models, made by models.py
+artifacts/
