@@ -21,3 +21,13 @@ python3 -m pytest          # runs the tests
 python3 models.py      # trains and saves the tree models and neural network to artifacts/
 python3 evaluate.py
 ```
+
+## Stretch Goals: xG Features & Live 2026/27 Tracking
+
+- `xg_features.py` combines match-level expected goals (xG) for 2014/15–2025/26 (Understat archive for 2014/15–2024/25 + Premier League xG for 2025/26), builds strictly pre-match rolling xG features (`features_xg.csv`), and runs a without-xG vs with-xG ablation across all models, saving comparison tables and feature-importance charts (`results/xg_*`).
+- `live_tracker.py` pulls completed 2026/27 Premier League results (with `HxG`/`AxG` and Bet365 odds) and upcoming fixtures from Football-Data.co.uk, tracks pre-match model predictions against Bet365 and the always-home baseline (`live_2026_27/predictions_log.csv`, `live_2026_27/summary.csv`), predicts the upcoming matchweek (`live_2026_27/upcoming_predictions.csv`), and runs a live 2026/27 Monte Carlo season forecast (`live_2026_27/season_forecast_2026_27.csv`).
+
+```
+python3 xg_features.py             # builds features_xg.csv and runs the xG ablation (pass --fetch to re-download)
+python3 live_tracker.py --refresh  # fetches latest 2026/27 results/fixtures and updates live_2026_27/ and results/
+```
