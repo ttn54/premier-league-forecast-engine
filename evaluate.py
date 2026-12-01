@@ -150,16 +150,18 @@ def plot_table(df, labels, fmt, title, path):
     plt.close(fig)
 
 
-def plot_confusion(y, models, path):
-    cols = min(len(models), 4)
+def plot_confusion(y, models, path, cols=4, font=None):
+    cols = min(len(models), cols)
     rows = -(-len(models) // cols)
     fig, axes = plt.subplots(rows, cols, figsize=(4.5 * cols, 4 * rows), squeeze=False)
     for ax in axes.flat[len(models):]:
         ax.axis("off")
     for ax, (name, probs) in zip(axes.flat, models.items()):
         matrix = confusion_matrix(y, predict(probs), labels=CLASSES)
-        ConfusionMatrixDisplay(matrix, display_labels=CLASSES).plot(ax=ax, colorbar=False, cmap="Blues")
-        ax.set_title(name)
+        ConfusionMatrixDisplay(matrix, display_labels=CLASSES).plot(
+            ax=ax, colorbar=False, cmap="Blues", text_kw={"fontsize": font} if font else None
+        )
+        ax.set_title(name, **({"fontsize": font} if font else {}))
     fig.tight_layout()
     fig.savefig(path, dpi=150)
     plt.close(fig)
@@ -253,6 +255,9 @@ def main():
                lambda col, v: f"{v:.3f}", "Results per outcome (test seasons)", out / "per_outcome_table.png")
 
     plot_confusion(y, models, out / "confusion_matrices.png")
+    # smaller version for the report, all ten matrices are too small to read at page width
+    main = ["Logistic regression", "Logistic regression (balanced)", "Random forest", "Bookmaker (Bet365)"]
+    plot_confusion(y, {n: models[n] for n in main if n in models}, out / "confusion_matrices_main.png", cols=2, font=14)
     # balanced models get their own calibration plot so each one stays readable
     plain = {n: p for n, p in models.items() if "balanced" not in n}
     weighted = {n: p for n, p in models.items() if "balanced" in n or n.startswith("Bookmaker")}
