@@ -84,8 +84,12 @@ python3 evaluate.py        # generates tables and plots in results/
 - `simulation.py` runs a 10,000-iteration retrospective Monte Carlo simulation of the second half of the 2025/26 season (cutoff `2026-01-01`), freezes features at the cutoff to prevent leakage, evaluates Brier scores against actual final standings, and writes `simulation_results.csv`.
 
 ```bash
-python3 simulation.py
+python3 simulation.py                                   # 2025/26 from 2026-01-01 (the report's run)
+python3 simulation.py --season 2015                     # 2015/16 from 2016-01-01
+python3 simulation.py --season 2015 --cutoff 2016-03-01 # 2015/16 from a later cutoff
 ```
+
+`--season` is the start year of the season, and `--cutoff` is the date the simulation starts from (January 1 by default). The model is retrained on matches before the cutoff, so any season from 2007/08 on works without leakage. Other seasons are written to `simulation_results_<season>.csv`, so they never overwrite the 2025/26 results.
 
 ---
 

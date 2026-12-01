@@ -180,3 +180,18 @@ def test_batched_future_features_match_independent_generation():
     expected = pd.DataFrame(expected_rows).reset_index(drop=True)
 
     pd.testing.assert_frame_equal(generated, expected)
+
+
+def test_default_season_dates_match_the_report():
+    assert simulation.season_dates(2025) == ("2025-08-01", "2026-08-01", "2026-01-01")
+    assert simulation.output_path(2025) == "simulation_results.csv"
+
+
+def test_other_seasons_get_their_own_file():
+    assert simulation.season_dates(2015, "2016-03-01") == ("2015-08-01", "2016-08-01", "2016-03-01")
+    assert simulation.output_path(2015) == "simulation_results_2015.csv"
+
+
+def test_cutoff_outside_season_is_rejected():
+    with pytest.raises(ValueError):
+        simulation.season_dates(2015, "2017-01-01")
