@@ -24,12 +24,14 @@ def plot_probabilities(df, event, title, filename):
     # Display probability beside each bar
     ax.bar_label(
         bars,
-        fmt="%.1f%%",
+        fmt="%.2f%%",
         padding=4,
         fontsize=9
     )
 
-    ax.set_title(title)
+    ax.set_title(
+        title + "\nForecast as of Jan 1, 2026 | 10,000 simulations"
+    )
     ax.set_xlabel("Predicted Probability (%)")
     ax.set_xlim(0, 112)
 
