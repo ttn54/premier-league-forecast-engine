@@ -195,7 +195,7 @@ def plot_live_tracking(log_df, path):
     plt.close(fig)
 
 
-def plot_upcoming_predictions(upcoming_df, path):
+def plot_upcoming_predictions(upcoming_df, path, title=None):
     """Plot stacked H/D/A probability bars for upcoming 2026/27 fixtures."""
     if upcoming_df.empty:
         return
@@ -221,7 +221,10 @@ def plot_upcoming_predictions(upcoming_df, path):
     ax.set_yticklabels(labels, fontsize=9)
     ax.set_xlim(0, 1)
     ax.set_xlabel("Predicted outcome probability (Logistic Regression + xG)")
-    ax.set_title("Upcoming 2026/27 Premier League Fixtures — Live Model Probabilities")
+    if title is None:
+        dates = pd.to_datetime(upcoming_df["Date"])
+        title = f"2026/27 predictions made before kickoff ({dates.min():%b %d} to {dates.max():%b %d}, {dates.max():%Y})"
+    ax.set_title(title)
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.1), ncol=3, frameon=False)
     fig.tight_layout()
     fig.savefig(path, dpi=150, bbox_inches="tight")

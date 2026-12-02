@@ -1,3 +1,5 @@
+import argparse
+
 import numpy as np
 import pandas as pd
 from sklearn.metrics import accuracy_score, log_loss
@@ -175,7 +177,30 @@ def generate_future_features(history, remaining_matches):
     return pd.DataFrame(future_rows).reset_index(drop=True)
 
 
-def main():
+# Season start, end and cutoff dates; season 2025 means the 2025/26 season.
+def season_dates(season, cutoff=None):
+    season_start = f"{season}-08-01"
+    season_end = f"{season + 1}-08-01"
+    if cutoff is None:
+        cutoff = f"{season + 1}-01-01"
+    if not season_start <= cutoff < season_end:
+        raise ValueError(f"cutoff {cutoff} is not inside the {season}/{str(season + 1)[2:]} season")
+    return season_start, season_end, cutoff
+
+
+# Keep the default 2025/26 file name so other seasons never overwrite it.
+def output_path(season):
+    if season == 2025:
+        return "simulation_results.csv"
+    return f"simulation_results_{season}.csv"
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--season", type=int, default=2025, help="start year, e.g. 2015 for 2015/16")
+    parser.add_argument("--cutoff", default=None, help="simulate matches from this date on (default Jan 1)")
+    args = parser.parse_args(argv)
+
     # Set random seed for reproducible simulation results.
     np.random.seed(42)
 
@@ -188,9 +213,7 @@ def main():
         usecols=REQUIRED_COLUMNS
     )
     raw["Date"] = pd.to_datetime(raw["Date"])
-    season_start = "2025-08-01"
-    season_end = "2026-08-01"
-    cutoff = "2026-01-01"
+    season_start, season_end, cutoff = season_dates(args.season, args.cutoff)
     season = raw[
         (raw["Date"] >= season_start) &
         (raw["Date"] < season_end)
@@ -348,7 +371,7 @@ def main():
         ascending=False
     )
     # Export probabilities and actual outcomes for visualization and reporting.
-    results_df.to_csv("simulation_results.csv")
+    results_df.to_csv(output_path(args.season))
     print(results_df)
 
 
