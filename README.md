@@ -25,13 +25,23 @@ docker compose run --rm predict-env python3 -m pytest
 
 ### Option B: Local Python (Python 3.10+)
 
+On Linux or macOS:
+
 ```bash
 python3 -m venv venv
 source venv/bin/activate
-pip install -r requirements.txt
+python3 -m pip install -r requirements.txt
 ```
 
----
+On Windows PowerShell:
+
+```powershell
+python3 -m venv venv
+.\venv\Scripts\Activate.ps1
+python3 -m pip install -r requirements.txt
+```
+
+Throughout this README, Python commands use python3. Depending on your operating system and Python installation, you may need to use python instead. Ensure that the same Python interpreter is used to install dependencies and execute scripts. Both commands are supported inside the provided Docker container.
 
 ## 2. Data Preparation (`merge_clean.py`)
 
@@ -91,6 +101,12 @@ python3 simulation.py --season 2015 --cutoff 2016-03-01 # 2015/16 from a later c
 
 `--season` is the start year of the season, and `--cutoff` is the date the simulation starts from (January 1 by default). The model is retrained on matches before the cutoff, so any season from 2007/08 on works without leakage. Other seasons are written to `simulation_results_<season>.csv`, so they never overwrite the 2025/26 results.
 
+Plot the simulation results with:
+
+```bash
+python3 plot_simulation.py
+```
+
 ---
 
 ## 4. Stretch Goals: xG Features & Live 2026/27 Tracking
@@ -98,10 +114,20 @@ python3 simulation.py --season 2015 --cutoff 2016-03-01 # 2015/16 from a later c
 - `xg_features.py` combines match-level expected goals (xG) for 2014/15–2025/26 (Understat archive for 2014/15–2024/25 + Premier League match xG for 2025/26), builds strictly pre-match rolling xG features (`features_xg.csv`), and runs a without-xG vs with-xG ablation across all models, saving comparison tables and feature-importance charts (`results/xg_*`).
 - `live_tracker.py` pulls completed 2026/27 Premier League results (with `HxG`/`AxG` and Bet365 odds) and upcoming fixtures from Football-Data.co.uk, tracks pre-match model predictions against Bet365 and the always-home baseline (`live_2026_27/predictions_log.csv`, `live_2026_27/summary.csv`), predicts the upcoming matchweek (`live_2026_27/upcoming_predictions.csv`), and runs a live 2026/27 Monte Carlo season forecast (`live_2026_27/season_forecast_2026_27.csv`).
 
+The xG pipeline uses these data sources:
+
+- [Understat Data](https://huggingface.co/datasets/ganendraditya/understat-data)
+- [FPL-Core-Insights](https://github.com/olbauday/FPL-Core-Insights)
+
 ```bash
-python3 xg_features.py             # builds features_xg.csv and runs the xG ablation (pass --fetch to re-download)
-python3 live_tracker.py --refresh  # fetches latest 2026/27 results/fixtures and updates live_2026_27/ and results/
-python3 live_tracker.py            # runs offline from the saved snapshots in live_2026_27/
+python3 xg_features.py  # builds features_xg.csv and runs the xG ablation (pass --fetch to re-download)
+python3 live_tracker.py # runs offline using the supplied snapshots in live_2026_27/
+```
+
+To fetch the latest results and fixtures instead, optionally run the refresh command (requires internet access):
+
+```bash
+python3 live_tracker.py --refresh
 ```
 
 ---
@@ -125,7 +151,7 @@ python3 -m pytest -v
 | `elo.py`, `features.py`, `features.csv` | Pre-match Elo ratings and rolling feature pipeline |
 | `baseline.py`, `logistic.py`, `models.py` | Baseline, Logistic Regression, RF, GB, and PyTorch NN |
 | `evaluate.py`, `results/` | Test-set evaluation, Bet365 benchmark, and committed plots/tables |
-| `simulation.py`, `simulation_results.csv` | Retrospective Monte Carlo season simulator |
+| `simulation.py`, `plot_simulation.py`, `simulation_results.csv` | Retrospective Monte Carlo season simulator and results visualization |
 | `xg_features.py`, `xg_matches.csv`, `features_xg.csv` | Expected goals (xG) pipeline and ablation study |
 | `live_tracker.py`, `live_2026_27/` | Live 2026/27 match tracker, upcoming picks, and live forecast |
 | `test_*.py` | Unit and leakage tests for every pipeline stage |
