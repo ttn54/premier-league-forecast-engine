@@ -130,6 +130,8 @@ To fetch the latest results and fixtures instead, optionally run the refresh com
 python3 live_tracker.py --refresh
 ```
 
+If the external fixtures feed contains no upcoming matches, `upcoming_predictions.csv` will not be generated during that refresh.
+
 ---
 
 ## 5. Running Tests
